@@ -1,0 +1,81 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+left to right direction
+
+title MEDIKAMENTE – Target C4 Container Architecture (Privacy by Design)
+
+' People
+Person(patient, "Patient", "Uses the system via web/mobile app")
+Person(doctor, "Doctor", "Medical specialist")
+Person(reception, "Reception staff", "Registers and schedules patients")
+Person(cashier, "Cashier", "Receives payments")
+Person(bookkeeper, "Bookkeeper", "Processes payments in accounting")
+Person(admin, "Administrator", "Internal IT Admin")
+
+System_Boundary(system, "MEDIKAMENTE Core System") {
+
+    ' Группируем фронтенд и базовые сервисы
+    together {
+        Container(clientPortal, "Client Portal", "Web/Mobile App", "Patients manage appointments, view own data")
+        Container(appService, "Appointment / CRM Service", "Service", "Manages patient records, scheduling, CRM")
+        Container(notificationService, "Notification Service", "Service", "SMS/Email reminders")
+    }
+
+    ' Группируем медицинские сервисы
+    together {
+        Container(medService, "Medical Records Service", "Service", "Stores diagnoses, prescriptions, results")
+        Container(fileStorage, "Secure File Storage", "Secure Storage", "PDFs, scanned docs, encrypted")
+    }
+
+    ' Группируем платежные сервисы
+    together {
+        Container(payGateway, "Payment Gateway Service", "Service", "Handles online payments and sends to 1C")
+    }
+
+    ' Группируем security сервисы
+    together {
+        Container(dataPrivacyGW, "Data Privacy Gateway", "Security Layer", "Tagging, policy enforcement, RBAC")
+        Container(anonService, "Data Anonymization Service", "Service", "De-identification & tokenization for analytics")
+        Container(auditService, "Audit & Monitoring", "Service", "Logs all data access & alerts anomalies")
+        Container(authIAM, "Auth & IAM Service", "IAM", "Authentication, RBAC/ABAC")
+    }
+
+    Container(secureDataLake, "Secure Data Lake / Analytics", "Storage", "Anonymized data for BI/ML")
+}
+
+System_Ext(OneC, "1C Accounting System", "Accounting / HR")
+System_Ext(LabAPI, "External Laboratory API", "Lab Results Provider")
+
+' Relationships – Users
+patient --> clientPortal : Books appointment, views own records
+reception --> appService : Registers and manages appointments
+doctor --> medService : Reads/writes medical data
+cashier --> payGateway : Initiates payments
+bookkeeper --> OneC : Accounting operations
+admin --> authIAM : User and access admin
+
+' Internal flows
+clientPortal --> authIAM : Authenticates
+clientPortal --> appService : appointment requests
+appService --> medService : Patient basic info, link to medical records
+appService --> fileStorage : Upload documents
+payGateway --> OneC : Payment data
+medService --> fileStorage : Stores medical docs PDF
+LabAPI --> dataPrivacyGW : sends lab results (via TLS)
+dataPrivacyGW --> medService : Forward MED_SENSITIVE
+medService --> dataPrivacyGW : Export to analytics
+dataPrivacyGW --> anonService : Pseudonymize
+anonService --> secureDataLake : Store anonymized data
+secureDataLake --> auditService
+appService --> dataPrivacyGW : For any sensitive export
+dataPrivacyGW --> auditService
+
+' Log access - исправленная строка
+appService --> auditService : Log access
+medService --> auditService : Log access
+payGateway --> auditService : Log access
+clientPortal --> auditService : Log access
+notificationService --> auditService : Log access
+
+@enduml
