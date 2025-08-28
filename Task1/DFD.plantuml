@@ -1,0 +1,50 @@
+@startuml
+title DFD: Потоки данных с мерами защиты
+
+actor Patient as patient
+actor Lab as lab
+
+rectangle "1. Запись на приём\nприсвоить тег PD_PERSONAL" as P1 {
+  process P1_proc as "Ввод данных"
+  database P1_store as "БД (шифрование)"
+}
+
+rectangle "2. Договор\nприсвоить тег PD_PERSONAL" as P2 {
+  process P2_proc as "Сканирование / загрузка договора"
+  collections P2_store as "Файловое хранилище\n(шифрование, RBAC)"
+}
+
+rectangle "3. Приём врача\nприсвоить тег MED_SENSITIVE" as P3 {
+  process P3_proc as "Заполнение медкарты"
+  database P3_store as "БД / файлы медкарт\n(шифрование)"
+}
+
+rectangle "4. Оплата\nприсвоить тег FIN_PRIVATE" as P4 {
+  process P4_proc as "Оплата через ККМ / API GW"
+  database P4_store as "1С / БД\n(шифрование, RBAC)"
+}
+
+rectangle "5. Анализы\nприсвоить тег MED_SENSITIVE" as P5 {
+  process P5_proc as "Получение PDF из лаборатории"
+  collections P5_store as "Файлы / хранилище\n(шифрование)"
+}
+
+' Потоки данных
+patient -[#blue]-> P1_proc : TLS
+P1_proc -[#green]-> P1_store : RBAC
+
+patient -[#blue]-> P2_proc : TLS
+P2_proc -[#green]-> P2_store : RBAC
+
+P1_store -[#green]-> P3_proc : RBAC
+patient -[#blue]-> P3_proc : TLS
+P3_proc -[#green]-> P3_store : RBAC
+
+lab -[#blue]-> P5_proc : TLS/SMTP
+P5_proc -[#green]-> P5_store : RBAC
+P5_store -[#blue]-> P3_proc : TLS
+
+patient -[#blue]-> P4_proc : TLS
+P4_proc -[#green]-> P4_store : RBAC
+
+@enduml
